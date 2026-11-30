@@ -1,0 +1,15 @@
+# Local Python environments and generated cache
+**/.venv/
+**/venv/
+**/__pycache__/
+*.py[cod]
+# Runtime logs and local secrets
+CR7_IBVS/logs/*
+!CR7_IBVS/logs/.gitkeep
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.DS_Store
+Thumbs.db

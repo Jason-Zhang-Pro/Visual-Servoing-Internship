@@ -1,0 +1,24 @@
+D455 RGB 仿真配置（当前有效说明）
+旧 IBVS_Camera 对象已删除，D455_RGB 是当前外壳中心的新成像传感器。
+官方 URDF 提供外壳和坐标系，成像由 CoppeliaSim vision sensor 实现，不是接入实物相机。
+保留用户手动调整后的 D455 外壳相对末端的位置与姿态，机械臂没有移动。
+按当前需求，成像点与外壳几何中心重合，光轴竖直向下，并随末端一起运动。
+这是临时安装近似，覆盖官方标称 RGB 外参，后续需根据真机标定调整。
+为避免镜头放在壳内导致自遮挡，D455 自身外壳不参与传感器渲染，场景中外壳保留。
+画面验证已识别并解码 ROKAE_CR7_TARGET_001。
+
+RGB 标称模式：1280×800，30 fps，官方视场约90°×65°，全局快门。
+CoppeliaSim 单一透视角针孔投影采用水平90°，实际垂直64.01°，fx=fy=640，cx=639.5，cy=399.5。
+这不是具体设备标定；官方视场为近似值，不能直接获得每台设备真实内参和畸变。
+30 fps 为模式及观察窗口的请求频率，实际速度受渲染和通信影响；控制循环仍为原来的仿真步长，不声称实现硬件相机时序。
+未模拟双目匹配、深度噪声、曝光、畸变、IMU。IBVS 深度依然取仿真目标深度。
+
+参数：config/default.json
+当前场景：models/CR7_D455_saved_mount.ttt，默认场景 models/ibvs_ready.ttt。
+验证：config/d455_active_mount.json；实际画面：models/D455/current_mount_view.png。
+官方来源：https://www.realsenseai.com/compare-depth-cameras/
+URDF 来源：https://github.com/realsenseai/realsense-ros
+保留当前安装时不要重新运行 tools/import_d455.py，它会恢复最初的安装位置。
+
+控制适配：固定/动态追踪共用 app/camera.py；1280×800 的图像中心为 (639.5,399.5)。
+二维码检测在原图失败时尝试放大图像，坐标转换回原始像素，剔除越界或退化角点。

@@ -1,0 +1,93 @@
+{
+  "mode": "housing-center downward approximation; replace with hardware calibration later",
+  "housing_pose_tip": [
+    0.0009407853009912315,
+    -0.05178665003555416,
+    -0.010495598396500161,
+    -1.0922541992998956e-13,
+    0.7071067811865479,
+    -0.7071067811865472,
+    3.6768907808218553e-14
+  ],
+  "housing_pose_world": [
+    0.017643431390688587,
+    -0.4977551032304059,
+    0.886350228006938,
+    -0.599842890088295,
+    0.374417557294689,
+    0.37441755729475057,
+    -0.5998428900882564
+  ],
+  "housing_visual_center_world": [
+    0.005803076352102164,
+    -0.5065497602766028,
+    0.8863502280069377
+  ],
+  "sensor_frame_pose_model": [
+    0.0027000000000002577,
+    0.0,
+    0.014500000000000457,
+    1.0919043447188415e-13,
+    -0.707106781186548,
+    0.7071067811865472,
+    3.680573413594239e-14
+  ],
+  "camera_pose_tip": [
+    -0.0017592146990059732,
+    -0.06628665003555498,
+    -0.010495598396499939,
+    -5.404273023279807e-17,
+    9.917073202557181e-17,
+    0.0,
+    1.0
+  ],
+  "home_q_rad": [
+    -1.1160371586897955,
+    0.7,
+    0.3,
+    0.0,
+    -2.741592653589793,
+    0.0
+  ],
+  "camera_parameters": {
+    "model": "D455",
+    "resolution": [
+      1280,
+      800
+    ],
+    "fov_deg": 90,
+    "mount_clearance_m": 0.001,
+    "fps": 30,
+    "nominal_vertical_fov_deg": 65,
+    "extrinsics_mode": "housing_center_downward_approximation",
+    "mount_file": "config/d455_active_mount.json"
+  },
+  "optical_z_world": [
+    9.157863884721205e-16,
+    8.381393421546363e-16,
+    -1.0
+  ],
+  "qr_visible": true,
+  "decoded_payload": "ROKAE_CR7_TARGET_001",
+  "excluded_self_rendering": [
+    "D455",
+    "d455_bottom_screw_frame_visual",
+    "d455_link_respondable",
+    "d455_link_visual",
+    "d455_depth_frame_visual",
+    "d455_infra1_frame_visual",
+    "d455_infra2_frame_visual",
+    "d455_color_frame_visual",
+    "d455_accel_frame_visual",
+    "d455_gyro_frame_visual",
+    "d455_depth_optical_frame_visual",
+    "d455_infra1_optical_frame_visual",
+    "d455_infra2_optical_frame_visual",
+    "d455_color_optical_frame_visual",
+    "d455_accel_optical_frame_visual",
+    "d455_gyro_optical_frame_visual",
+    "d455_imu_optical_frame_visual"
+  ],
+  "robot_moved": false,
+  "official_nominal_extrinsics_used": false
+}

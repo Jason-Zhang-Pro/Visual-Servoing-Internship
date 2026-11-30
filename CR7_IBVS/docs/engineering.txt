@@ -1,0 +1,27 @@
+工程化改动
+
+1. 独立 app 包和统一命令入口，删除控制工程对旧 cr7_control/vendor 的依赖。
+2. 使用本地 .venv、requirements.txt 和完整 requirements-lock.txt，解释器路径相对工程目录。
+3. 连接、相机和主要控制参数集中在 config/default.json。
+4. 自带一个包含网格/纹理的场景，不再同时携带多份 URDF、STL 和导入中间文件。
+5. 每次运行按时间归档数据，临时图片与锁文件仅在 logs 下生成。
+6. 发布包不包含虚拟环境、缓存及历史运行数据。
+
+保持向下
+复位姿态使相机和末端 +Z 与世界 -Z 对齐。
+控制中在阻尼图像任务外加入两个角速度等式约束，抑制光轴相对世界竖直方向的倾斜。
+相机仍然刚性安装在末端，未通过单独转动相机改变画面。
+该约束改变了原来的自由六维 IBVS，属于面向水平地面目标的约束 IBVS。
+此处可控任务为平移 3 自由度加绕光轴旋转；不用于任意平面姿态。
+
+日志
+logs/ibvs/trajectory.csv：控制采样，包括 camera_down_error_deg。
+logs/ibvs/result.json / last_error.json：成功或失败结果。
+logs/ibvs/z_monitor.*：最近一次 Z 方向监测。
+logs/ibvs_runs/：每次独立归档。
+logs/detection/：实时可视化快照与窗口锁。
+
+迁移
+Windows、Python 3.13、CoppeliaSim 4.10。
+优先运行 setup.cmd；首次安装需要网络下载依赖。
+场景加载命令自动复制到英文临时目录，规避 CoppeliaSim 对中文路径的限制。

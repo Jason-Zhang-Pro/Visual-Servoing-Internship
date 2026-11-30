@@ -1,0 +1,32 @@
+{
+  "connection": {
+    "host": "127.0.0.1",
+    "port": 23000,
+    "timeout_ms": 10000
+  },
+  "camera": {
+    "model": "D455",
+    "resolution": [
+      1280,
+      800
+    ],
+    "fov_deg": 90,
+    "mount_clearance_m": 0.001,
+    "fps": 30,
+    "nominal_vertical_fov_deg": 65,
+    "extrinsics_mode": "housing_center_downward_approximation",
+    "mount_file": "config/d455_active_mount.json"
+  },
+  "controller": {
+    "desired_depth_m": 0.4,
+    "gain": 2.0,
+    "damping": 0.004,
+    "max_joint_speed_rad_s": 2.0,
+    "max_steps": 1000,
+    "keep_optical_axis_down": true
+  },
+  "home": {
+    "joint2_rad": 0.7,
+    "joint3_rad": 0.3
+  }
+}

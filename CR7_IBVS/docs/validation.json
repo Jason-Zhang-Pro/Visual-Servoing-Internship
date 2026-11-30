@@ -1,0 +1,115 @@
+{
+  "converged": true,
+  "initial_rms_px": 160.72425834632176,
+  "final_rms_px": 1.3582789839775036,
+  "image_center_px": [
+    511.5,
+    511.5
+  ],
+  "initial_qr_center_px": [
+    669.3742980957031,
+    563.7732696533203
+  ],
+  "final_qr_center_px": [
+    513.0,
+    512.0
+  ],
+  "final_center_error_px": 1.5811388300841898,
+  "desired_depth_m": 0.4,
+  "final_depth_m": 0.40167749087956683,
+  "desired_feature_source": "Canonical upright square: QR top-left/top-right/bottom-right/bottom-left",
+  "initial_angle_deg": -61.38954263027125,
+  "final_angle_deg": 0.0,
+  "final_decoded_payload": "ROKAE_CR7_TARGET_001",
+  "steps": 421,
+  "simulation_seconds": 21.0,
+  "initial_q_rad": [
+    -1.770073435207118,
+    0.7,
+    0.3,
+    0.0,
+    -2.741592653589793,
+    0.0
+  ],
+  "final_q_rad": [
+    -1.8382507327671815,
+    1.6930715772789975,
+    1.414761356227282,
+    -6.034798370413353e-16,
+    -2.863282432538078,
+    -1.1394518361263757
+  ],
+  "reacquisition_used": false,
+  "reacquisition_source": null,
+  "desired_corners_px": [
+    [
+      386.72868826126205,
+      386.72868826126205
+    ],
+    [
+      636.271311738738,
+      386.72868826126205
+    ],
+    [
+      636.271311738738,
+      636.271311738738
+    ],
+    [
+      386.72868826126205,
+      636.271311738738
+    ]
+  ],
+  "final_corners_px": [
+    [
+      389.0,
+      388.0
+    ],
+    [
+      637.0,
+      388.0
+    ],
+    [
+      637.0,
+      636.0
+    ],
+    [
+      389.0,
+      636.0
+    ]
+  ],
+  "target_pose_world": [
+    -0.30000000000000016,
+    -0.5249999999999998,
+    0.002,
+    0.0,
+    0.0,
+    -0.3420201433256913,
+    0.9396926207859002
+  ],
+  "camera_resolution": [
+    1024,
+    1024
+  ],
+  "focal_px": 1097.987543300894,
+  "image_jacobian_direction_cosine": 0.9999793664657367,
+  "camera_pose_relative_to_end_link": [
+    -5.551115123125783e-17,
+    1.1102230246251565e-16,
+    0.05220440160342077,
+    2.5715527877875288e-18,
+    1.2733135228994034e-17,
+    1.6653345369377348e-16,
+    -1.0
+  ],
+  "camera_end_link_z_axis_dot_product": 1.0000000000000004,
+  "depth_source": "simulator target-center depth (ideal depth baseline)",
+  "jacobian_source": "geometric joint axes from simulator; no Pinocchio",
+  "feedback_source": "OpenCV detection of rendered QR corners, not joint-angle error",
+  "mode": "kinematic; no gravity, torque control or collision avoidance",
+  "threshold_px": 1.5,
+  "required_consecutive_frames": 5,
+  "camera_down_error_deg": 0.0,
+  "max_camera_down_error_deg": 1.7075472925031877e-06,
+  "stop_joint_jump_rad": 0.0,
+  "stop_pose_preserved": true
+}

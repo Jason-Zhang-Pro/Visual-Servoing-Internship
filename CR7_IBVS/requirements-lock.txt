@@ -1,0 +1,17 @@
+cbor==1.0.0
+contourpy==1.4.0
+coppeliasim_zmqremoteapi_client==2.0.4
+cycler==0.12.1
+fonttools==4.69.1
+kiwisolver==1.5.1
+matplotlib==3.10.8
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+packaging==26.4
+pillow==12.2.0
+pyparsing==3.3.3
+python-dateutil==4.0.0
+PyYAML==6.0.4
+pyzmq==27.3.0
+tzdata==2026.6
+xacro==2.1.1
