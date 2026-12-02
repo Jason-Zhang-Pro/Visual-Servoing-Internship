@@ -1,0 +1,124 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Gazebo 1 · 打开 CR7 场景",
+      "type": "process",
+      "command": "/bin/bash",
+      "args": [
+        "-c",
+        "source /opt/ros/humble/setup.bash && /usr/bin/python3 -m gazebo.run build --output logs/gazebo_world && exec ign gazebo --force-version 6 -r -v 3 logs/gazebo_world/cr7_ibvs.sdf"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Gazebo 2 · 检查场景与话题",
+      "type": "process",
+      "command": "/bin/bash",
+      "args": [
+        "-c",
+        "source /opt/ros/humble/setup.bash && ign service -l | grep /world/cr7_ibvs/; ign topic -l | grep /cr7/"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Gazebo 3 · 固定目标 IBVS",
+      "type": "process",
+      "command": "/bin/bash",
+      "args": [
+        "-c",
+        "source /opt/ros/humble/setup.bash && exec /usr/bin/python3 -m gazebo.run fixed --output logs/gazebo_fixed"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Gazebo 3 · 动态追踪 IBVS",
+      "type": "process",
+      "command": "/bin/bash",
+      "args": [
+        "-c",
+        "source /opt/ros/humble/setup.bash && exec /usr/bin/python3 -m gazebo.run dynamic --output logs/gazebo_dynamic"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Gazebo 3 · Python 关节点动",
+      "type": "process",
+      "command": "/bin/bash",
+      "args": [
+        "-c",
+        "source /opt/ros/humble/setup.bash && exec /usr/bin/python3 -m gazebo.jog_joint \"$1\" \"$2\"",
+        "jog",
+        "${input:jointNumber}",
+        "${input:jointDegrees}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Gazebo · LQR 动态跟踪",
+      "type": "process",
+      "command": "/bin/bash",
+      "args": [
+        "-c",
+        "source /opt/ros/humble/setup.bash && exec /usr/bin/python3 -m gazebo.run dynamic --controller lqr --output logs/gazebo_lqr"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "jointNumber",
+      "type": "pickString",
+      "description": "关节编号",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "default": "6"
+    },
+    {
+      "id": "jointDegrees",
+      "type": "promptString",
+      "description": "目标绝对角度（度）",
+      "default": "10"
+    }
+  ]
+}

@@ -1,9 +1,37 @@
 {
   "version": "0.2.0",
   "configurations": [
-    {"name": "动态 IBVS：拖动二维码持续跟踪", "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/dynamic_ibvs.py", "python": "${workspaceFolder}/.venv/Scripts/python.exe", "console": "integratedTerminal", "cwd": "${workspaceFolder}"},
-    {"name": "固定 IBVS：固定目标追踪", "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/fixed_ibvs.py", "args": ["run"], "python": "${workspaceFolder}/.venv/Scripts/python.exe", "console": "integratedTerminal", "cwd": "${workspaceFolder}"},
-    {"name": "机械臂：垂直向下复位", "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/fixed_ibvs.py", "args": ["home"], "python": "${workspaceFolder}/.venv/Scripts/python.exe", "console": "integratedTerminal", "cwd": "${workspaceFolder}"},
-    {"name": "视角：恢复主视图", "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/fixed_ibvs.py", "args": ["restore-view"], "python": "${workspaceFolder}/.venv/Scripts/python.exe", "console": "integratedTerminal", "cwd": "${workspaceFolder}"}
+    {
+      "name": "Gazebo · LQR 跟踪",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "gazebo.run",
+      "args": [
+        "dynamic",
+        "--controller",
+        "lqr",
+        "--output",
+        "logs/gazebo_lqr"
+      ],
+      "python": "/usr/bin/python3",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Gazebo · PD 跟踪",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "gazebo.run",
+      "args": [
+        "dynamic",
+        "--controller",
+        "pd",
+        "--output",
+        "logs/gazebo_pd"
+      ],
+      "python": "/usr/bin/python3",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    }
   ]
 }

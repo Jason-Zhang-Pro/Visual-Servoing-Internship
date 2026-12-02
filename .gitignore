@@ -13,3 +13,8 @@ CR7_IBVS/logs/*
 *.key
 .DS_Store
 Thumbs.db
+
+# Historical binaries and generated delivery packages stay local
+archive/
+deliveries/
+**/.venv-gazebo/

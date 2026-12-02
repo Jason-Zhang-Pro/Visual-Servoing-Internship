@@ -1,32 +1,76 @@
 {
-  "connection": {
-    "host": "127.0.0.1",
-    "port": 23000,
-    "timeout_ms": 10000
-  },
   "camera": {
-    "model": "D455",
+    "model": "D415",
     "resolution": [
       1280,
-      800
+      720
     ],
-    "fov_deg": 90,
+    "fov_deg": 69,
     "mount_clearance_m": 0.001,
     "fps": 30,
-    "nominal_vertical_fov_deg": 65,
+    "nominal_vertical_fov_deg": 42,
     "extrinsics_mode": "housing_center_downward_approximation",
-    "mount_file": "config/d455_active_mount.json"
+    "mount_file": "config/camera_mount.json"
   },
   "controller": {
     "desired_depth_m": 0.4,
-    "gain": 2.0,
-    "damping": 0.004,
+    "gain": 5.0,
+    "damping": 0.04,
     "max_joint_speed_rad_s": 2.0,
     "max_steps": 1000,
-    "keep_optical_axis_down": true
+    "keep_optical_axis_down": true,
+    "kd": 0.15,
+    "derivative_filter_tau_s": 0.1,
+    "velocity_filter_tau_s": 0.15,
+    "depth_filter_tau_s": 0.15,
+    "depth_gain_s_inv": 0.2,
+    "max_depth_speed_m_s": 0.025,
+    "depth_kd": 0.1,
+    "depth_derivative_filter_tau_s": 0.1,
+    "singularity_length_m": 0.5,
+    "singularity_sigma_threshold": 0.05,
+    "singularity_extra_damping": 0.15,
+    "depth_task_weight": 5.0,
+    "tilt_task_weight": 3.0,
+    "singularity_avoidance_weight": 0.5,
+    "singularity_avoidance_speed_rad_s": 0.08,
+    "lqr_q_diag": [
+      4.0,
+      4.0,
+      4.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "lqr_r_diag": [
+      16.0,
+      16.0,
+      25.0,
+      4.0,
+      4.0,
+      4.0
+    ],
+    "lqr_camera_speed_caps": [
+      0.03,
+      0.03,
+      0.025,
+      0.2,
+      0.2,
+      0.2
+    ],
+    "lqr_near_center_normalized": 0.08,
+    "lqr_near_depth_error_m": 0.04,
+    "lqr_far_speed_multiplier": 1.25
   },
-  "home": {
-    "joint2_rad": 0.7,
-    "joint3_rad": 0.3
+  "target": {
+    "world_pose": [
+      0.08667073,
+      -0.67194415,
+      0.29937852,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "description": "Horizontal target aligned with world XY; position retained from reachable work-region check"
   }
 }
