@@ -1,13 +1,19 @@
-# D415 Gazebo camera
+# D415 相机配置
 
-RGB: 1280 x 720, 30 Hz, nominal horizontal FOV 69 degrees.
-The camera publishes CameraInfo for these pinhole settings; IBVS reads it at runtime.
-Housing: simplified 99 x 23 x 20 mm box, not the official CAD mesh.
-Existing approximate optical pose relative to the flange is retained. The mount JSON is config/camera_mount.json. Hardware extrinsics require calibration.
-Only the Gazebo RGB camera is modeled; depth, rolling shutter, and hardware noise are not simulated.
-Restart the Gazebo world to regenerate the sensor and housing. Restarting the servo alone does not reload the world.
-Historical CoppeliaSim D455 scenes are archived outside the active project.
+当前采用彩色针孔相机模型：分辨率 1280×720，配置帧率每秒 30 帧，标称水平视场角 69°。
+相机通过 `CameraInfo` 消息发布内参，跟踪程序在运行时读取。
 
-Sources:
-https://www.realsenseai.com/products/d415-family/
-https://www.realsenseai.com/wp-content/uploads/2024/10/Intel-RealSense-D400-Series-Datasheet-October-2024.pdf
+外壳使用宽 99 毫米、高 23 毫米、厚 20 毫米的简化长方体，并非官方精细网格。
+保留现有相机相对法兰的近似安装位姿，配置位于 `config/camera_mount.json`。
+真机部署前仍需完成外参标定。
+
+当前没有模拟双目深度、滚动快门和真实传感器噪声。控制器使用二维码角点和实际
+尺寸，通过透视位姿估计获取深度，不是读取真实双目深度图。
+
+修改成像参数或外壳后，须重新生成并加载场景；只重启跟踪程序不会更新场景模型。
+历史 D455 场景位于当前工程之外的归档目录。
+
+## 规格来源
+
+- [厂商产品页面](https://www.realsenseai.com/products/d415-family/)
+- [厂商系列数据手册](https://www.realsenseai.com/wp-content/uploads/2024/10/Intel-RealSense-D400-Series-Datasheet-October-2024.pdf)

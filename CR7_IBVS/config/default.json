@@ -71,6 +71,6 @@
       0.0,
       0.0
     ],
-    "description": "Horizontal target aligned with world XY; position retained from reachable work-region check"
+    "description": "水平放置并对齐世界坐标轴；沿用已检查过可达性的工作区域位置"
   }
 }

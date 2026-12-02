@@ -1,4 +1,4 @@
-"""Simulator-independent image-based visual servo control."""
+"""与仿真平台无关的图像视觉伺服计算。"""
 import numpy as np
 
 

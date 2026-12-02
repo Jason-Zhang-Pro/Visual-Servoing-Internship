@@ -1,4 +1,4 @@
-"""Detect small, rotated QR targets while returning original-image pixels."""
+"""检测较小或旋转的二维码，并返回原始图像中的像素坐标。"""
 import cv2
 
 def detect_corners(detector,image):

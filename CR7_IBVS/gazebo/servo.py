@@ -1,4 +1,4 @@
-"""ROS 2 IBVS for the Gazebo D415 camera and position-controlled CR7."""
+"""彩色相机与位置控制机械臂的视觉跟踪、状态管理和指令输出。"""
 import csv
 import math
 import time
@@ -17,6 +17,8 @@ from app.qr_detection import decode_payload, detect_corners
 from .model import NAMES, SETTINGS, TARGET, Robot
 from .world import IMAGE, INFO, JOINTS
 
+STATE_LABELS = {'TRACKING': '跟踪中', 'HOLD': '保持', 'LOST': '目标丢失', 'LIMIT': '关节限位', 'STALE': '图像过期'}
+
 SYMBOL_SIZE = TARGET['card_size_m'] * TARGET['symbol_modules'] / (
     TARGET['symbol_modules'] + 2*TARGET['quiet_zone_modules'])
 SQUARE = np.array([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]])
@@ -29,9 +31,9 @@ def timestamp(message):
 
 
 def bgr_image(message):
-    # Fortress's RGB camera publishes byte-packed sensor_msgs/Image.
+    # 仿真彩色相机以按字节排列的图像消息发布数据。
     if message.encoding not in ('rgb8', 'bgr8'):
-        raise ValueError(f'Unexpected Gazebo image encoding {message.encoding}')
+        raise ValueError(f'不支持的仿真图像编码 {message.encoding}')
     rows = np.frombuffer(message.data, dtype=np.uint8).reshape(message.height, message.step)
     image = rows[:, :message.width * 3].reshape(message.height, message.width, 3)
     if message.encoding == 'rgb8':
@@ -46,7 +48,7 @@ def feature_geometry(points, intrinsic, goal_depth):
     valid, _, translation = cv2.solvePnP(OBJECT_POINTS, np.ascontiguousarray(points),
                                         intrinsic, None, flags=cv2.SOLVEPNP_ITERATIVE)
     if not valid or not 0.15 < translation[2, 0] < 2:
-        raise ValueError('QR depth estimate outside the working range')
+        raise ValueError('二维码深度估计超出工作范围')
     return focal, center, desired, float(translation[2, 0])
 
 
@@ -57,7 +59,7 @@ class Servo(Node):
         self.settings = SETTINGS['controller']
         self.control_mode = getattr(args, 'controller', 'pd')
         self.lqr = KinematicLQR(args.depth, self.settings) if self.control_mode == 'lqr' else None
-        self.get_logger().info(f'Controller: {self.control_mode}')
+        self.get_logger().info(f'控制器：{"线性二次调节器" if self.control_mode == "lqr" else "比例—微分控制器"}')
         self.robot = Robot()
         self.detector = cv2.QRCodeDetector()
         self.q = None
@@ -124,14 +126,14 @@ class Servo(Node):
                 self.filtered_depth = None
                 self.depth_rate = 0.0
         if state in ('LOST', 'STALE'):
-            self.get_logger().warning(state)
+            self.get_logger().warning(STATE_LABELS.get(state, state))
         if state in ('HOLD', 'LOST', 'LIMIT', 'STALE') and self.q is not None:
             self.send(self.q)
 
     def watchdog(self):
         now = time.monotonic()
         if self.last_frame is None and now - self.started > 35:
-            self.get_logger().error('Startup timed out. Check camera, CameraInfo and joint-state topics.')
+            self.get_logger().error('启动超时，请检查图像、相机内参及关节状态话题。')
             self.finished = True
         elif self.last_frame is not None and now - self.last_frame > 2:
             self.verified = False
@@ -202,7 +204,7 @@ class Servo(Node):
         now = time.monotonic()
         if self.tracked == 1 or now - self.last_status_log >= 2. or self.finished:
             self.last_status_log = now
-            self.get_logger().info(f'{self.state} | RMS {rms:.2f} px | depth {self.filtered_depth:.3f} m | tilt {tilt:.2f} deg')
+            self.get_logger().info(f'{STATE_LABELS.get(self.state, self.state)} | 均方根误差 {rms:.2f} 像素 | 深度 {self.filtered_depth:.3f} 米 | 倾角 {tilt:.2f} 度')
             self.snapshot(image, points, desired)
 
     def snapshot(self, image, points=None, desired=None):
@@ -210,7 +212,7 @@ class Servo(Node):
             for corners, color in ((points, (0, 70, 255)), (desired, (60, 220, 60))):
                 cv2.polylines(image, [np.rint(corners).astype(np.int32)], True, color, 2)
         if not cv2.imwrite(str(self.args.output / 'camera.png'), image):
-            self.get_logger().warning('Could not save camera.png')
+            self.get_logger().warning('无法保存相机图片 camera.png')
 
     def lost(self, stamp):
         self.verified = False
@@ -227,7 +229,7 @@ class Servo(Node):
             waypoint = points.mean(axis=0) + side * SQUARE @ np.array([[c, s], [-s, c]])
         matrix = interaction_matrix((points - center)/focal, depth)
         features = ((points-center)/focal).ravel()
-        # Differentiate measured corners, avoiding kicks when the yaw waypoint changes.
+        # 对实测角点求导，避免偏航中间目标切换引起微分突变。
         if self.previous_features is not None and dt <= .2:
             raw_rate = (features-self.previous_features)/dt
             tau = self.settings.get('derivative_filter_tau_s', .1)
@@ -244,7 +246,7 @@ class Servo(Node):
             self.change_state('LIMIT')
             now = time.monotonic()
             if now - self.last_limit_log >= 1.:
-                self.get_logger().warning('LIMIT | No feasible velocity inside joint margins')
+                self.get_logger().warning('关节限位｜保护余量内不存在可执行速度')
                 self.last_limit_log = now
             return
         if self.elbow_sign is None:
@@ -254,7 +256,7 @@ class Servo(Node):
         sigma = float(np.linalg.svd(scaled, compute_uv=False)[-1])
         avoidance = np.zeros(len(NAMES))
         if sigma < self.settings['singularity_sigma_threshold']:
-            # Numerical gradient of the dimensionless minimum singular value.
+            # 计算无量纲最小奇异值对关节角的数值梯度。
             step = 1e-3
             gradient = np.zeros(len(NAMES))
             for index in range(len(NAMES)):
@@ -269,13 +271,13 @@ class Servo(Node):
             if norm > 1e-6:
                 avoidance = gradient / norm * self.settings['singularity_avoidance_speed_rad_s']
             elif abs(self.q[2]) < .02:
-                # At the symmetric elbow singularity a central gradient can vanish.
+                # 对称肘部奇异处的中心差分梯度可能为零。
                 avoidance[2] = self.elbow_sign * self.settings['singularity_avoidance_speed_rad_s']
             now = time.monotonic()
             if now - self.last_singularity_log >= 5.:
                 self.get_logger().warning(
-                    f'SINGULARITY | sigma_min={sigma:.5f}, '
-                    f'joint3={math.degrees(self.q[2]):.2f} deg; adaptive damping and soft avoidance active')
+                    f'接近奇异｜最小奇异值={sigma:.5f}, '
+                    f'第三关节={math.degrees(self.q[2]):.2f} 度；已启用自适应阻尼和软避奇异')
                 self.last_singularity_log = now
         try:
             if self.lqr is not None:
@@ -291,15 +293,15 @@ class Servo(Node):
             self.change_state('LIMIT')
             now = time.monotonic()
             if now - self.last_limit_log >= 1.:
-                self.get_logger().warning(f'LIMIT | {exc}')
+                self.get_logger().warning(f'控制受限｜{exc}')
                 self.last_limit_log = now
             return
-        # Smooth bounded joint-velocity commands before integrating position.
-        # Use actual sample spacing so filtering remains consistent across FPS.
+        # 位置积分前先平滑经过限幅的关节速度指令。
+        # 使用实际采样间隔，使不同帧率下的滤波效果一致。
         tau = self.settings.get('velocity_filter_tau_s', .15)
         alpha = -math.expm1(-dt / tau) if tau > 0 else 1.
         self.filtered_velocity += alpha * (velocity - self.filtered_velocity)
-        # Reapply position/velocity bounds after filtering old commands.
+        # 滤波后再次应用位置和速度约束。
         self.filtered_velocity = np.clip(self.filtered_velocity, lower, upper)
         velocity = self.filtered_velocity
         goal = self.q + velocity * dt
@@ -310,13 +312,13 @@ class Servo(Node):
             if now - self.last_limit_log >= 1.:
                 details = []
                 for index in np.flatnonzero(limited):
-                    side = 'LOWER' if goal[index] < self.robot.lower[index] + .01 else 'UPPER'
+                    side = '下限' if goal[index] < self.robot.lower[index] + .01 else '上限'
                     details.append(
-                        f'{NAMES[index]} {side}: current={math.degrees(self.q[index]):.2f} deg, '
-                        f'goal={math.degrees(goal[index]):.2f} deg, '
-                        f'range=[{math.degrees(self.robot.lower[index]):.2f}, '
-                        f'{math.degrees(self.robot.upper[index]):.2f}] deg')
-                self.get_logger().warning('LIMIT | ' + '; '.join(details))
+                        f'{NAMES[index]} {side}: 当前角度={math.degrees(self.q[index]):.2f} 度， '
+                        f'目标角度={math.degrees(goal[index]):.2f} 度， '
+                        f'允许范围=[{math.degrees(self.robot.lower[index]):.2f}, '
+                        f'{math.degrees(self.robot.upper[index]):.2f}] 度')
+                self.get_logger().warning('关节限位｜' + '; '.join(details))
                 self.last_limit_log = now
             return
         self.change_state('TRACKING')

@@ -1,4 +1,4 @@
-"""Build a Fortress SDF world from the repository's portable model and QR asset."""
+"""从可移植机器人模型及二维码资源生成仿真场景。"""
 from pathlib import Path
 import subprocess
 import warnings
@@ -53,10 +53,10 @@ def robot_model(directory):
         path = mesh_path(mesh)
         if not path.is_file():
             raise FileNotFoundError(path)
-        # Fortress's MeshManager accepts absolute paths directly.
+        # 该版本的网格管理器可以直接读取绝对路径。
         mesh.set('filename', str(path))
-    # The source URDF flags invalid inertias. Use positive, realizable isotropic
-    # inertias for this position-controlled, gravity-disabled simulation.
+    # 原始模型标注惯量无效，因此使用正值、可实现的各向同性近似惯量。
+    # 该设置仅用于当前关闭重力的位置控制仿真。
     for link in robot.findall('link'):
         inertial = link.find('inertial/inertia')
         if inertial is not None:
@@ -68,7 +68,7 @@ def robot_model(directory):
     ET.ElementTree(robot).write(path)
     model = ET.fromstring(subprocess.check_output(['ign', 'sdf', '-p', str(path)])).find('model')
     if model is None or {joint.get('name') for joint in model.findall('joint')} != set(NAMES):
-        raise RuntimeError('URDF conversion did not preserve all six revolute joints')
+        raise RuntimeError('模型转换未能保留全部六个转动关节')
     model.set('name', 'cr7')
     for link in model.findall('link'):
         put(link, 'gravity', 'false')
@@ -84,8 +84,8 @@ def robot_model(directory):
     tip = model.find(f"./link[@name='{TIP}']")
     housing = MOUNT['housing_pose_tip']
     transform = Rotation.from_quat(housing[3:])
-    # D415 nominal envelope: width 99 mm, height 23 mm, depth 20 mm.
-    # Simplified housing; retain the existing approximate optical mounting.
+    # 相机标称包络尺寸：宽 99 毫米、高 23 毫米、厚 20 毫米。
+    # 使用简化外壳，并保留已有的近似光学安装位姿。
     optical_axis = GAZEBO_ROTATION.apply([1., 0., 0.])
     housing_up = transform.apply([0., 0., 1.])
     housing_up -= housing_up.dot(optical_axis) * optical_axis
@@ -95,7 +95,7 @@ def robot_model(directory):
     housing_rotation = Rotation.from_matrix(np.column_stack((
         np.cross(housing_up, optical_axis), housing_up, optical_axis,
     )))
-    # Place the front face at the optical origin, with the body behind it.
+    # 将前表面放在光学原点处，机身位于其后方。
     center = np.asarray(OPTICAL_IN_TIP[:3]) - optical_axis * .010
     visual = ET.SubElement(tip, 'visual', name='d415_housing')
     put(visual, 'pose', numbers([*center, *rpy(housing_rotation)]))
@@ -138,12 +138,12 @@ def qr_board():
     model = ET.Element('model', name='QR_Target')
     put(model, 'static', 'true')
     center, rotation, _ = Robot().camera(HOME)
-    # Start with a measurable offset in position, scale and angle.
+    # 未指定目标位姿时，使用具有可观测位置、尺度和角度偏差的默认位置。
     position = center + rotation @ [0.04, -0.035, 0.48]
     yaw = np.arctan2(rotation[1, 0], rotation[0, 0]) + 0.14
     pose = SETTINGS.get('target', {}).get('world_pose', [*position, 0, 0, yaw])
     if len(pose) != 6 or not np.all(np.isfinite(pose)):
-        raise ValueError('target.world_pose must contain six finite XYZ/RPY values')
+        raise ValueError('目标位姿必须包含六个有限的位置与姿态值')
     put(model, 'pose', numbers(pose))
     link = ET.SubElement(model, 'link', name='card')
     size = TARGET['card_size_m']

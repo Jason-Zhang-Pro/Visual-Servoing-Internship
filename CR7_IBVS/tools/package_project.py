@@ -1,4 +1,4 @@
-"""Package active sources/models; omit logs, caches and historical archives."""
+"""打包当前源码与模型，不包含日志、缓存和历史归档。"""
 from pathlib import Path
 import hashlib
 import json
@@ -22,9 +22,9 @@ def main():
         archive.writestr(f'{root.name}/manifest.json', json.dumps(manifest, indent=2))
     with zipfile.ZipFile(temporary) as archive:
         if archive.testzip() is not None:
-            raise RuntimeError('Package checksum validation failed')
+            raise RuntimeError('项目包校验失败')
     temporary.replace(output)
-    print(f'{output}\n{len(files)} files, {output.stat().st_size / 1024**2:.1f} MiB')
+    print(f'{output}\n文件数：{len(files)}，大小：{output.stat().st_size / 1024**2:.1f} 兆字节')
 
 
 if __name__ == '__main__':

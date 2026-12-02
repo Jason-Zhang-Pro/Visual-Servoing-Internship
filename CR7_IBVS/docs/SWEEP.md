@@ -1,78 +1,91 @@
-# Live Gazebo PD sweep
+# 参数扫描与控制器对比
 
-Stop other tracking/jog programs and leave the CR7 Gazebo world running and unpaused.
-From CR7_IBVS:
+## 扫描比例—微分控制参数
+
+停止其他跟踪和点动程序，保持 CR7 场景运行且未暂停。在工程目录执行：
 
 ```bash
 source /opt/ros/humble/setup.bash
 /usr/bin/python3 -m gazebo.sweep
 ```
 
-The script needs Gazebo transport access. It exits before moving anything if the
-world service cannot be discovered. A restricted execution session may report
-`error in getifaddrs`; run it in the desktop terminal in that case.
+程序需要访问仿真通信服务。找不到场景时会在移动机械臂之前退出。
+受限会话若报告 `getifaddrs` 错误，请改用本机桌面终端。
 
-Each trial returns joints to configured HOME and QR_Target to its original pose.
-It then tests five 30-s simulation-time plateaus: original target, +2 cm world X,
--2 cm world Y, +1.5 cm world Z, original target. Moving the robot/target is part
-of the test; do not publish other commands during the sweep. Each reset has a
-wall-time timeout and requires measured HOME convergence.
+每次试验先将机械臂复位到配置中的初始姿态，并把二维码移回配置基准位置。
+然后按以下顺序测试，每段保持 30 秒仿真时间：
 
-The search is sequential, not exhaustive across all four gains:
-1 baseline; image P=[1,2,3], D=[0,.08,.15] with baseline depth gains;
-then depth P=[.2,.4,.6], D=[0,.08,.15] with the provisionally selected image gains;
-then three repeats of the selected combined candidate. Other config values stay
-fixed. Total: 22 trials, 55 minutes of simulation time plus resets. Wall time
-may be longer. `--stage-seconds 45` extends plateau duration. Output folder must
-not already exist; use `--output logs/pd_sweep_02` for a second run.
+1. 目标基准位置。
+2. 相对基准沿世界坐标 X 方向移动正 2 厘米。
+3. 相对基准沿世界坐标 Y 方向移动负 2 厘米。
+4. 相对基准沿世界坐标 Z 方向移动正 1.5 厘米。
+5. 返回基准位置。
 
-Outputs include per-trial controller.json, tracking.csv, samples.json and
-aggregate results.csv, results.json and report.json. original_config.json backs
-up the input. Recommended configuration is written separately only if all three
-validation repeats pass. default.json is never edited. Interrupted runs retain
-completed trial results but are not marked validated. Ctrl+C holds the current
-joint targets and stops the bridge; target may remain at the current plateau.
+偏移不是逐段累加。试验期间不要手动移动目标或发送其他关节指令。
+复位设有实际时间超时，并要求测得的关节位置到达初始姿态。
 
-Metrics: time-weighted image RMS, terminal depth error, first 1-s settling
-window (RMS<5 px and depth error<1 cm), terminal depth spread, joint-velocity
-step RMS, and near-singular time fraction. Score uses normalized terms with
-reference scales 5 px, 1 cm depth error, 2 mm depth spread, and .1 rad/s velocity
-step; lower is better. Eligibility additionally requires >=95% tracked time,
-<2% failed-state time, complete duration and convergence in every plateau tail.
-Stage selection is provisional and may use an unconverged result to avoid
-blocking depth tuning on the original depth gains; final recommendation is strict.
+扫描按阶段进行，不是四个增益的完整组合穷举：
 
-Limits: depth spread includes PnP noise; joint-velocity increments are a jitter
-proxy, not measured motor acceleration. This trajectory tests step recovery,
-not a continuously moving target. Ranking is conditional on this grid,
-trajectory, solver and filters; it is not a universal or hardware optimum.
+- 先运行一次基线。
+- 固定深度环，扫描图像环：比例增益为 1、2、3，微分增益为 0、0.08、0.15。
+- 使用暂选图像环，扫描深度环：比例增益为 0.2、0.4、0.6，微分增益为 0、0.08、0.15。
+- 对最终候选参数重复验证三次。
 
+其余配置保持不变，共 22 次试验，约 55 分钟仿真时间，另加复位时间；实际耗时
+可能更长。`--stage-seconds 45` 可将每段延长至 45 秒。
+普通参数扫描禁止覆盖既有目录，可通过 `--output` 指定其他输出目录。
 
-## PD versus LQR under matched conditions
+## 保存内容
 
-Stop other controllers, keep the scene unpaused, then run:
+| 文件 | 内容 |
+|---|---|
+| `original_config.json` | 输入配置备份 |
+| `protocol.json` | 试验起点、目标动作、评分定义和源代码哈希 |
+| 每组的 `controller.json` | 该组完整控制参数 |
+| 每组的 `tracking.csv`、`samples.json` | 原始跟踪数据 |
+| 每组的 `target_events.json` | 目标移动时刻 |
+| `results.csv`、`results.json` | 各组统计与评分 |
+| `report.json` | 最终状态、排名或对比汇总 |
+| `recommended_config.json` | 仅在三次验证全部通过时生成的候选配置 |
+
+程序不会修改 `config/default.json`。中断后保留已完成试验数据，但不标记为验证通过。
+按 Ctrl+C 会保持当前关节位置并停止桥接，目标可能留在当前测试位置。
+
+## 评分与限制
+
+统计包含时间加权的图像均方根误差、末段深度误差、进入容差的时间、末段深度波动、
+关节速度增量均方根及接近奇异姿态的时间比例。
+
+共同收敛容差为：图像均方根误差小于 5 像素、深度误差小于 1 厘米，连续保持 1 秒。
+它比跟踪程序自身的保持判据宽松。未在测试段内满足条件时，以该段时长记为超时，
+不能把这个值解释为实际成功收敛时间。
+
+评分使用 5 像素、1 厘米深度误差、2 毫米深度波动和每秒 0.1 弧度速度增量作为
+归一化参考，分数越低越好。验证还要求跟踪有效时间比例至少 95%，失败状态比例
+小于 2%，贴限位比例小于 5%，最大采样间隔不超过 1 秒，并完整完成全部测试段。
+
+分阶段的暂选过程可以保留尚未收敛的候选，避免原深度参数拖累图像参数选择；
+最终推荐仍须满足完整验证条件。深度波动包含测量噪声，速度增量只是抖动指标，
+不是测得的电机加速度。结果仅适用于当前位置、阶跃动作、参数网格、求解器及滤波，
+不能称为通用最优参数或真机最优参数。
+
+## 相同条件下比较两种控制器
 
 ```bash
-/usr/bin/python3 -m gazebo.sweep --compare-controllers --output logs/pd_lqr_comparison
+/usr/bin/python3 -m gazebo.sweep --compare-controllers
 ```
 
-This is a comparison, not gain tuning. Current fixed gains are retained. Run
-three repeats per controller, reversing order on alternate repeats. Each trial
-resets the target and HOME, then applies the same five 30-s plateaus. Total is
-15 minutes of simulation time plus resets. LQR far-field speed boost is disabled
-only in this experiment. Filters, depth target, physical joint limits, world
-and offsets are shared; the algorithms still have their own task-level speed
-caps and allocation laws, recorded in each controller.json. Thus this compares
-the configured controllers, not an isolated change in feedback law.
+此模式不调参，使用当前固定的比例—微分控制器与线性二次调节器，各重复三次，
+每轮交替先后顺序。每次使用相同初始姿态、目标基准及五段动作，约需 15 分钟
+仿真时间，另加复位时间。
 
-protocol.json preserves initial conditions, metric definition and source hashes;
-target_events.json records target movement times. CSV/JSON preserve raw data and
-aggregate mean/std across repeats. Settling uses a common 5 px / 10 mm / 1 s
-criterion, not the stricter tracking HOLD threshold. Depth tail spread includes
-PnP measurement noise. Failed/nonconvergent trials remain visible; do not claim
-that the fastest unsuccessful trial is the best controller. No recommended
-config is applied by this mode.
+仅在此对比中关闭线性二次调节器的大误差额外加速。滤波、目标距离、物理关节
+限位、场景及目标偏移保持一致；两种控制器仍有各自的任务空间限速和速度分配，
+因此比较的是当前配置的完整控制器，不是只替换反馈公式的严格单因素试验。
 
-Comparison mode defaults to logs/pd_lqr_comparison and replaces a previous recognized
-comparison run in that directory after Gazebo preflight checks. Stop the previous
-comparison first. Other sweep outputs retain the no-overwrite policy.
+输出包含重复试验指标的均值与标准差。失败和未收敛试验继续保留，不能用更快的
+失败结果判定优胜。此模式不会应用推荐参数。
+
+默认输出目录为 `logs/pd_lqr_comparison`。确认场景可访问后，再次运行会覆盖
+已识别的上一轮对比目录，无需改名。必须先停止上一轮程序；不会删除无法识别为
+对比结果的目录，普通参数扫描仍保持禁止覆盖。

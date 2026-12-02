@@ -1,10 +1,9 @@
-"""Repeatable live Gazebo PD sweep. Never changes config/default.json.
+"""可重复的参数扫描及控制器对比，不修改默认配置。
 
-Run with the scene unpaused and other tracking/jog controllers stopped.
-Each trial resets QR_Target and returns the joints to HOME, then tests five
-fixed-duration plateaus. Ranking is conditional on this trajectory and grid.
-"""
+每次试验将机械臂与目标复位，再执行五段相同的阶跃测试。
+排名仅适用于当前测试动作和候选参数。"""
 import argparse
+from .cli import ChineseArgumentParser
 import copy
 import csv
 import itertools
@@ -37,9 +36,9 @@ def candidates(base, stage):
 
 
 def metrics(samples, duration, target, period):
-    """Time-weighted metrics; reject incomplete/lost/stuck trials before ranking."""
+    """时间加权统计；排名前检查试验完整性、目标丢失与停滞情况。"""
     if len(samples) < 10:
-        return dict(eligible=False, score=None, reason='insufficient frames')
+        return dict(eligible=False, score=None, reason='有效帧数不足')
     t = np.asarray([s['t'] for s in samples])
     dt = np.diff(t, append=duration)
     dt = np.maximum(dt, 0.)
@@ -55,13 +54,13 @@ def metrics(samples, duration, target, period):
         start, end = phase * period, (phase + 1) * period
         tail = (t >= end - period / 3) & (t < end) & valid
         if not tail.any():
-            return dict(eligible=False, score=None, reason='missing plateau tail', coverage=coverage)
+            return dict(eligible=False, score=None, reason='缺少测试段末尾数据', coverage=coverage)
         w = dt[tail]
         if w.sum() <= 0:
-            return dict(eligible=False, score=None, reason='invalid timestamps')
+            return dict(eligible=False, score=None, reason='时间戳无效')
         tail_rms.append(float(np.average(rms[tail], weights=w)))
         tail_depth.append(float(np.average(np.abs(depth[tail] - target), weights=w)))
-        # Median-centered tail spread is a proxy for residual oscillation/noise.
+        # 末段数据相对中位数的离散度用于衡量残余振荡和噪声。
         oscillation.append(float(np.sqrt(np.average((depth[tail] - np.median(depth[tail]))**2, weights=w))))
         indices = np.flatnonzero((t >= start) & (t < end))
         settled = period
@@ -96,7 +95,7 @@ def metrics(samples, duration, target, period):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ChineseArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=None)
     parser.add_argument('--stage-seconds', type=float, default=30.)
     parser.add_argument('--dry-run', action='store_true')
@@ -106,29 +105,29 @@ def main():
     if args.output is None:
         args.output = Path('logs/pd_lqr_comparison' if args.compare_controllers else 'logs/pd_sweep')
     if args.repeats < 1:
-        parser.error('--repeats must be positive')
+        parser.error('重复次数必须大于零')
     if args.stage_seconds < 6:
-        parser.error('--stage-seconds must be at least 6')
+        parser.error('每段时间不得少于六秒')
     root = Path(__file__).resolve().parents[1]
     original = json.loads((root / 'config/default.json').read_text())
     base = original['controller'].copy()
     if args.dry_run:
-        print(json.dumps(dict(backend='live Gazebo only', baseline=base,
+        print(json.dumps(dict(backend='仅运行真实仿真闭环', baseline=base,
                              image_grid=[{k:c[k] for k in ('gain','kd')} for c in candidates(base,'image')],
                              depth_grid=[{k:c[k] for k in ('depth_gain_s_inv','depth_kd')} for c in candidates(base,'depth')],
                              plateau_seconds=args.stage_seconds, target_offsets_m=PHASES,
-                             trials=f'{2*args.repeats} alternating PD/LQR trials' if args.compare_controllers else '1 baseline + 9 image + 9 depth + 3 validation',
+                             trials=f'{2*args.repeats} 次交替控制器对比' if args.compare_controllers else '一次基线、九组图像参数、九组深度参数、三次复测',
                              modifies_default_config=False), indent=2))
         return
-    # Fail before creating output or moving anything if Gazebo is inaccessible.
+    # 仿真不可访问时，在创建输出或移动模型之前退出。
     services = subprocess.run(['ign', 'service', '-l'], capture_output=True, text=True, timeout=8)
     if services.returncode or '/world/cr7_ibvs/control' not in services.stdout.splitlines():
-        parser.exit(1, 'Gazebo unavailable: ' + services.stderr + services.stdout)
-    # A second command publisher makes trials incomparable.
+        parser.exit(1, '仿真服务不可用：' + services.stderr + services.stdout)
+    # 另一个指令发布程序会破坏试验条件的一致性。
     processes = subprocess.run(['pgrep', '-af', 'python.*-m gazebo\\.(run|jog_joint)'],
                                capture_output=True, text=True)
     if processes.stdout.strip():
-        parser.exit(1, 'Stop the existing tracking/jog process first:\n' + processes.stdout)
+        parser.exit(1, '请先停止已有跟踪或点动程序：\n' + processes.stdout)
     import rclpy
     from rclpy.signals import SignalHandlerOptions
     from .model import HOME, SETTINGS
@@ -138,18 +137,18 @@ def main():
     if args.compare_controllers:
         logs = (root / 'logs').resolve()
         if args.output == logs or logs not in args.output.parents:
-            parser.error('Comparison output must be a subdirectory of this project logs directory')
+            parser.error('对比输出必须位于本工程日志目录的子目录中')
         logs.mkdir(exist_ok=True)
-        # Hold an advisory lock outside the directory being replaced.
+        # 在待替换目录之外持有文件锁，避免同时运行两轮对比。
         comparison_lock = (logs / '.controller_comparison.lock').open('a')
         try:
             fcntl.flock(comparison_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            parser.exit(1, 'Another controller comparison is already running. Stop it first.\n')
+            parser.exit(1, '已有控制器对比正在运行，请先停止。\n')
         if args.output.exists():
             marker = args.output / 'protocol.json'
             if not marker.is_file() or not json.loads(marker.read_text()).get('comparison'):
-                parser.error('Existing output is not a recognized comparison directory; refusing to remove it')
+                parser.error('无法确认现有目录属于对比结果，已拒绝删除。')
             shutil.rmtree(args.output)
     args.output.mkdir(parents=True, exist_ok=False)
     os.environ.setdefault('ROS_LOG_DIR', str(args.output / 'ros'))
@@ -157,8 +156,8 @@ def main():
     protocol = dict(target_world_pose=original['target']['world_pose'], home_q_rad=HOME.tolist(),
                     phases=PHASES, phase_seconds=args.stage_seconds,
                     comparison=args.compare_controllers, repeats=args.repeats,
-                    settle_definition='RMS<5 px and depth error<10 mm continuously for 1 s; timeout=plateau duration',
-                    caveat='Same physical joint limits and filters; controller-specific task caps/allocators remain different.',
+                    settle_definition='均方根误差小于五像素且深度误差小于十毫米，连续一秒；未满足时记为该段超时',
+                    caveat='物理关节限位与滤波相同，控制器的任务限速和分配方法仍有区别。',
                     source_sha256={str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest()
                                    for p in (root/'gazebo').glob('*.py')})
     (args.output / 'protocol.json').write_text(json.dumps(protocol, indent=2))
@@ -185,13 +184,13 @@ def main():
         samples = []
         events = []
         try:
-            node.finished = True  # Still receive joint states, but do not servo during reset.
+            node.finished = True  # 复位时仍接收关节状态，但不执行视觉反馈。
             move(PHASES[0])
             deadline = time.monotonic() + 60
             stable_since = None
             while time.monotonic() < deadline:
                 if bridge.poll() is not None:
-                    raise RuntimeError('ROS bridge stopped')
+                    raise RuntimeError('通信桥接已停止')
                 node.send(HOME)
                 rclpy.spin_once(node, timeout_sec=.05)
                 if node.q is not None and np.max(np.abs(node.q-HOME)) < .01:
@@ -201,7 +200,7 @@ def main():
                 else:
                     stable_since = None
             else:
-                raise RuntimeError('HOME reset timed out; no trial recorded')
+                raise RuntimeError('初始姿态复位超时，本次试验未计入结果')
             node.finished = False
             node.started = time.monotonic()
             started = None
@@ -211,15 +210,15 @@ def main():
             wall_deadline = time.monotonic() + duration * 6 + 35
             while time.monotonic() < wall_deadline:
                 if bridge.poll() is not None:
-                    raise RuntimeError('ROS bridge stopped')
+                    raise RuntimeError('通信桥接已停止')
                 rclpy.spin_once(node, timeout_sec=.05)
                 if node.last_stamp is None:
                     if time.monotonic() - node.started > 35:
-                        raise RuntimeError('No camera frames')
+                        raise RuntimeError('没有收到相机图像')
                     continue
                 if node.frames == last_frames:
                     if time.monotonic() - node.last_frame > 5:
-                        raise RuntimeError('Camera stream stalled')
+                        raise RuntimeError('相机图像停止更新')
                     continue
                 last_frames = node.frames
                 if started is None:
@@ -241,7 +240,7 @@ def main():
                     singular=bool(np.linalg.svd(j,compute_uv=False)[-1] < settings['singularity_sigma_threshold']),
                     near_limit=bool(np.min(np.minimum(node.q-node.robot.lower, node.robot.upper-node.q)) < .012)))
             else:
-                raise RuntimeError('Trial timed out in wall time')
+                raise RuntimeError('试验实际运行时间超时')
             result = metrics(samples, duration, base['desired_depth_m'], args.stage_seconds)
         finally:
             if node.q is not None:
@@ -258,11 +257,11 @@ def main():
             writer.writeheader()
             for row in results:
                 writer.writerow(dict(row, **{k:row['controller'][k] for k in fields if k in row['controller']}))
-        print(label, json.dumps({k:v for k,v in result.items() if k!='controller'}), flush=True)
+        print(f'试验 {label} 完成｜通过={result["eligible"]}｜评分={result.get("score")}｜有效时间比例={result.get("coverage")}', flush=True)
         return result
 
     def best_or_fallback(group, fallback):
-        # Provisional stage selection may be unconverged; final validation stays strict.
+        # 分阶段暂选允许尚未收敛的候选，最终验证仍使用严格条件。
         passed = [r for r in group if r.get('score') is not None
                   and r.get('coverage', 0.) >= .95
                   and r.get('failed_state_fraction', 1.) < .02
@@ -288,9 +287,9 @@ def main():
                                     std=float(np.std([r[k] for r in rows]))) for k in keys
                              if all(k in r for r in rows)})
             report = dict(status='comparison_complete', comparison=comparison,
-                          notes='Do not claim a winner if convergence/visibility/limit criteria fail; not hardware or continuous-motion validation.')
+                          notes='未满足收敛、可见性或限位要求时不得判定优胜；此结果不代表真机或连续运动验证。')
             (args.output/'report.json').write_text(json.dumps(report, indent=2))
-            print('Comparison saved:', args.output, flush=True)
+            print('对比结果已保存：', args.output, flush=True)
             return
         baseline = trial(base, 'baseline')
         image_results = [trial(c, f'image_{i:02d}') for i,c in enumerate(candidates(base,'image'))]
@@ -299,8 +298,8 @@ def main():
         chosen = best_or_fallback(image_results + depth_results + [baseline], base)
         validation = [trial(chosen, f'validation_{i}') for i in range(3)]
         report = dict(status='validated_candidate' if all(r['eligible'] for r in validation) else 'no_validated_candidate',
-                      method='sequential grid search; conditional on five step plateaus',
-                      notes='Depth spread includes measurement noise; no continuous-motion or hardware validation.',
+                      method='分阶段网格搜索，仅针对五段阶跃测试',
+                      notes='深度波动包含测量噪声，尚未完成连续运动或真机验证。',
                       ranked_labels=[r['label'] for r in sorted(results,key=lambda r:(not r['eligible'],r.get('score') or 1e9))])
         if report['status']=='validated_candidate':
             recommendation = copy.deepcopy(original); recommendation['controller']=chosen
@@ -309,7 +308,7 @@ def main():
     finally:
         SETTINGS['controller'] = base
         stop(bridge); bridge_log.close(); rclpy.shutdown()
-    print('Finished. Original config unchanged. Results:', args.output)
+    print('已完成，原始配置未修改。结果目录：', args.output)
 
 
 if __name__ == '__main__':

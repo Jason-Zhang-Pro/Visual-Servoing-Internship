@@ -1,4 +1,4 @@
-"""Load the CR7 chain and saved camera mount using Orocos KDL."""
+"""使用运动学库加载机械臂链及已保存的相机安装关系。"""
 from pathlib import Path
 import json
 import xml.etree.ElementTree as ET
@@ -16,9 +16,9 @@ NAMES = tuple(f'joint{i}' for i in range(1, 7))
 HOME = np.asarray(MOUNT['home_q_rad'])
 TIP = 'xMateCR7_link6'
 OPTICAL_IN_TIP = MOUNT['camera_pose_tip']
-# Coppelia camera is left/up/forward. ROS optical is right/down/forward.
+# 旧相机坐标为左、上、前；机器人光学坐标为右、下、前。
 OPTICAL_ROTATION = Rotation.from_quat(OPTICAL_IN_TIP[3:]) * Rotation.from_euler('z', np.pi + np.pi)
-# Gazebo camera is forward/left/up.
+# 仿真相机坐标为前、左、上。
 GAZEBO_ROTATION = OPTICAL_ROTATION * Rotation.from_matrix([[0, -1, 0], [0, 0, -1], [1, 0, 0]])
 
 
@@ -61,7 +61,7 @@ class Robot:
         frame = kdl.Frame()
         jac = kdl.Jacobian(len(NAMES))
         if self.fk.JntToCart(joints, frame) < 0 or self.jacobian.JntToJac(joints, jac) < 0:
-            raise RuntimeError('KDL failed to evaluate the camera chain')
+            raise RuntimeError('运动学库无法计算相机链')
         rotation = np.array([[frame.M[i, j] for j in range(3)] for i in range(3)])
         position = np.array([frame.p[i] for i in range(3)])
         jacobian = np.array([[jac[i, j] for j in range(len(NAMES))] for i in range(6)])
